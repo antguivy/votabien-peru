@@ -12,26 +12,35 @@ import { fromZonedTime } from "date-fns-tz";
 export function formatFechaJsonable(fechaStr?: string | Date | null): string {
   if (!fechaStr) return "Fecha no disponible";
 
-  let year, month, day;
+  let year: number;
+  let month: number;
+  let day: number;
 
   if (fechaStr instanceof Date) {
-    year = fechaStr.getFullYear();
-    month = fechaStr.getMonth() + 1;
-    day = fechaStr.getDate();
+    if (isNaN(fechaStr.getTime())) return "Fecha no disponible";
+    year = fechaStr.getUTCFullYear();
+    month = fechaStr.getUTCMonth() + 1;
+    day = fechaStr.getUTCDate();
   } else {
-    [year, month, day] = fechaStr.split("-").map((v) => parseInt(v, 10));
+    const datePart = fechaStr.split("T")[0];
+    [year, month, day] = datePart.split("-").map((v) => parseInt(v, 10));
   }
 
-  // Solo año disponible
-  if (month === 0 || isNaN(month))
-    return year ? `${year}` : "Fecha no disponible";
+  if (isNaN(year)) return "Fecha no disponible";
 
-  const fecha = new Date(year, month - 1, day > 0 ? day : 1);
+  // Solo año disponible
+  if (month === 0 || isNaN(month)) return `${year}`;
+
+  const hasValidDay = !isNaN(day) && day > 0;
+  const fecha = new Date(Date.UTC(year, month - 1, hasValidDay ? day : 1));
+
+  if (isNaN(fecha.getTime())) return "Fecha no disponible";
 
   const opciones: Intl.DateTimeFormatOptions = {
+    timeZone: "UTC",
     year: "numeric",
-    ...(month && month > 0 ? { month: "short" } : {}),
-    ...(day && day > 0 ? { day: "numeric" } : {}),
+    month: "short",
+    ...(hasValidDay ? { day: "numeric" } : {}),
   };
 
   // Si el día o mes son 0, el Intl.DateTimeFormat los omite automáticamente.
