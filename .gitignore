@@ -78,11 +78,12 @@ tmp/
 # =========================================
 # Lock files (optional)
 # =========================================
-# Si usas pnpm, ignora los otros:
+# Si usas bun, ignora los otros:
 yarn.lock
 package-lock.json
 # Si usas npm o yarn, cambia según corresponda
 # pnpm-lock.yaml
+# bun.lock
 
 prisma/generated
 

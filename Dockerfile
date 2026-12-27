@@ -6,26 +6,20 @@ FROM node:22-alpine AS base
 ENV NODE_OPTIONS="--dns-result-order=ipv4first"
 
 # ==========================================
-# STAGE 1: Dependencies
+# STAGE 1: Dependencies (Bun)
 # ==========================================
-FROM base AS deps
+FROM oven/bun:1-alpine AS deps
 RUN apk add --no-cache libc6-compat
 
-# Instalar pnpm (versión coincidente con pnpm-lock v11)
-RUN corepack enable && corepack prepare pnpm@11.21.0 --activate
-
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --ignore-scripts
+COPY package.json bun.lock ./
+RUN --mount=type=cache,id=bun,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --ignore-scripts
 
 # ==========================================
-# STAGE 2: Builder
+# STAGE 2: Builder (Node 22 + Webpack/Serwist standalone)
 # ==========================================
 FROM base AS builder
-
-# Instalar pnpm en esta etapa también
-RUN corepack enable && corepack prepare pnpm@11.21.0 --activate
 
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -65,7 +59,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
 
 RUN --mount=type=cache,id=nextjs-cache,target=/app/.next/cache \
-    pnpm run build
+    npm run build
 
 # ==========================================
 # Runner (NO necesita las vars en runtime)
