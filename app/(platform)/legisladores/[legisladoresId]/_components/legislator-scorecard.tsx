@@ -113,6 +113,9 @@ export function LegislatorScorecard({
     verdictSummary = `Mantiene lealtad a su bancada de origen${roleClause}, ${attendanceClause} y ${oversightVerdictPart}.`;
   }
 
+  const onlyInformationRequests =
+    totalMotions === 0 && totalInformationRequests > 0;
+
   const fiscalizacionSubtitle =
     totalMotions > 0
       ? totalInformationRequests > 0
@@ -120,9 +123,12 @@ export function LegislatorScorecard({
             totalInformationRequests === 1 ? "pedido" : "pedidos"
           }`
         : `${oversightPct}% fiscalizadoras`
-      : totalInformationRequests > 0
-        ? requestsLabel
+      : onlyInformationRequests
+        ? "Pedidos de información · 0 mociones"
         : "Sin mociones registradas";
+
+  const fiscalizacionBarPct =
+    totalMotions > 0 ? oversightPct : onlyInformationRequests ? 100 : 0;
 
   return (
     <section className="my-6 p-4 sm:p-5 rounded-2xl border border-border/80 bg-card shadow-xs">
@@ -162,10 +168,21 @@ export function LegislatorScorecard({
               <span>01 · Fiscalización</span>
             </div>
             <div className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-foreground tabular-nums">
-              {oversightMotions}{" "}
-              <span className="text-xs font-mono font-normal text-muted-foreground">
-                / {totalMotions}
-              </span>
+              {onlyInformationRequests ? (
+                <>
+                  {totalInformationRequests}{" "}
+                  <span className="text-xs font-mono font-normal text-muted-foreground">
+                    {totalInformationRequests === 1 ? "oficio" : "oficios"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {oversightMotions}{" "}
+                  <span className="text-xs font-mono font-normal text-muted-foreground">
+                    / {totalMotions}
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <div className="pt-2">
@@ -173,14 +190,15 @@ export function LegislatorScorecard({
               {fiscalizacionSubtitle}
             </p>
             <div className="flex gap-1 pt-1.5">
-              <span
-                className={cn(
-                  "h-1 rounded-full transition-all",
-                  totalMotions > 0 ? "bg-brand" : "bg-muted-foreground/20",
-                )}
-                style={{ width: `${totalMotions > 0 ? oversightPct : 0}%` }}
-              />
-              <span className="h-1 flex-1 bg-muted-foreground/20 rounded-full transition-all" />
+              {fiscalizacionBarPct > 0 && (
+                <span
+                  className="h-1 rounded-full bg-brand transition-all"
+                  style={{ width: `${fiscalizacionBarPct}%` }}
+                />
+              )}
+              {fiscalizacionBarPct < 100 && (
+                <span className="h-1 flex-1 bg-muted-foreground/20 rounded-full transition-all" />
+              )}
             </div>
           </div>
         </button>
