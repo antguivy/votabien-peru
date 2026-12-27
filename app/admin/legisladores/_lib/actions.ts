@@ -683,7 +683,7 @@ export async function syncLegislatorsWithCongreso(
       }
     }
 
-    revalidateTag(TAGS.legislators, "max");
+    revalidateTag(TAGS.legislators, { expire: 0 });
     revalidatePath("/admin/legisladores");
     revalidatePath("/legisladores");
 
@@ -736,7 +736,7 @@ export async function recalculateAllLegislatorMetrics(
   try {
     const result = await executeBatchRecalculateLegislatorMetrics(options);
 
-    revalidateTag(TAGS.legislators, "max");
+    revalidateTag(TAGS.legislators, { expire: 0 });
     revalidatePath("/admin/legisladores");
     revalidatePath("/legisladores");
 

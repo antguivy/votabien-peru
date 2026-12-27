@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import type { Prisma, chambertype } from "@/prisma/generated/client";
+
+const VALID_CHAMBERS = new Set<chambertype>([
+  "SENADO",
+  "DIPUTADOS",
+  "CONGRESO",
+]);
 
 function normalizeAggressive(name: string): string {
   if (!name) return "";
@@ -12,6 +19,11 @@ function normalizeAggressive(name: string): string {
     .trim();
 }
 
+/**
+ * GET /api/webhooks/bills/caches?period=2026-2031&chamber=SENADO
+ * Devuelve diccionarios de legisladores y bancadas aislados por periodo (y opcionalmente cámara).
+ * Invariante: un legislador reelecto NUNCA puede mapear a su ficha inactiva de un periodo anterior.
+ */
 export async function GET(request: Request) {
   try {
     const authHeader = request.headers.get("Authorization");
@@ -21,7 +33,32 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const period = searchParams.get("period")?.trim() || null;
+    const rawChamber =
+      searchParams.get("chamber")?.trim().toUpperCase() || null;
+    const chamber =
+      rawChamber && VALID_CHAMBERS.has(rawChamber as chambertype)
+        ? (rawChamber as chambertype)
+        : null;
+
+    const legislatorWhere: Prisma.legislatorWhereInput = {};
+    if (period) {
+      legislatorWhere.legislativeperiod = {
+        name: { contains: period, mode: "insensitive" },
+      };
+    } else {
+      // Fallback seguro si un cliente antiguo no pasa ?period=: priorizar periodo activo
+      legislatorWhere.active = true;
+    }
+    if (chamber) {
+      legislatorWhere.chamber = chamber;
+    }
+
     const legislators = await prisma.legislator.findMany({
+      where: legislatorWhere,
+      // Orden ascendente: en caso de coexistir más de una ficha, la activa y más reciente gana al final
+      orderBy: [{ active: "asc" }, { start_date: "asc" }],
       include: {
         person: {
           select: {
@@ -31,9 +68,8 @@ export async function GET(request: Request) {
           },
         },
         parliamentarymembership: {
-          where: { end_date: null },
-          select: { parliamentary_group_id: true },
-          take: 1,
+          orderBy: [{ end_date: "desc" }, { start_date: "desc" }],
+          select: { parliamentary_group_id: true, end_date: true },
         },
       },
     });
@@ -41,9 +77,11 @@ export async function GET(request: Request) {
     const legislatorsMap: Record<string, string> = {};
     const legislatorGroupsMap: Record<string, string> = {};
     for (const leg of legislators) {
-      if (leg.parliamentarymembership?.[0]?.parliamentary_group_id) {
-        legislatorGroupsMap[leg.id] =
-          leg.parliamentarymembership[0].parliamentary_group_id;
+      const currentMembership =
+        leg.parliamentarymembership?.find((m) => m.end_date === null) ??
+        leg.parliamentarymembership?.[0];
+      if (currentMembership?.parliamentary_group_id) {
+        legislatorGroupsMap[leg.id] = currentMembership.parliamentary_group_id;
       }
       if (leg.person?.fullname) {
         legislatorsMap[normalizeAggressive(leg.person.fullname)] = leg.id;
@@ -58,6 +96,7 @@ export async function GET(request: Request) {
     }
 
     const parliamentaryGroups = await prisma.parliamentarygroup.findMany({
+      orderBy: [{ active: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     });
 
@@ -70,6 +109,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
+      period,
+      chamber,
       legislators: legislatorsMap,
       parliamentary_groups: pgMap,
       legislator_groups: legislatorGroupsMap,
