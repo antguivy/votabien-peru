@@ -1,7 +1,30 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
+
+function revalidateParliamentaryGroupCache() {
+  revalidatePath("/admin/bancadas");
+  revalidatePath("/admin/legisladores");
+  revalidatePath("/", "layout");
+
+  try {
+    revalidateTag(TAGS.parliamentary_groups, { expire: 0 });
+    revalidateTag(TAGS.legislators, { expire: 0 });
+    revalidateTag(TAGS.seats, { expire: 0 });
+  } catch {
+    // ignore outside request context
+  }
+
+  try {
+    updateTag(TAGS.parliamentary_groups);
+    updateTag(TAGS.legislators);
+    updateTag(TAGS.seats);
+  } catch {
+    // ignore outside Server Action context
+  }
+}
 
 export interface ParliamentaryGroupData {
   name: string;
@@ -28,7 +51,7 @@ export async function createParliamentaryGroup(data: ParliamentaryGroupData) {
       },
     });
 
-    revalidatePath("/admin/bancadas");
+    revalidateParliamentaryGroupCache();
     return { success: true, group: newGroup };
   } catch (error) {
     console.error("Error creating parliamentary group:", error);
@@ -54,7 +77,7 @@ export async function updateParliamentaryGroup(
       },
     });
 
-    revalidatePath("/", "layout"); // Bancada colors affect seats and portada
+    revalidateParliamentaryGroupCache();
     return { success: true, group: updatedGroup };
   } catch (error) {
     console.error("Error updating parliamentary group:", error);
@@ -72,7 +95,7 @@ export async function toggleParliamentaryGroupActive(
       data: { active },
     });
 
-    revalidatePath("/", "layout");
+    revalidateParliamentaryGroupCache();
     return { success: true };
   } catch (error) {
     console.error("Error toggling parliamentary group:", error);

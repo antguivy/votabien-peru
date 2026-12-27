@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { LegislatorVersusCard } from "@/interfaces/legislator-metrics";
+import { ChamberType } from "@/interfaces/politics";
+import { resolveChamberCapabilities } from "@/lib/chamber-capabilities";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -421,15 +423,27 @@ export function LegisladorSide({
             showPercentage
           />
 
-          <StatBar
-            icon={<FileCheck className="w-3 h-3 md:w-4 md:h-4" />}
-            label="Proyectos de Ley"
-            value={stats.total_bills}
-            maxValue={50}
-            subtitle={`${stats.bills_approved} aprobados`}
-            color={color}
-            side={side}
-          />
+          {(() => {
+            const cap = resolveChamberCapabilities(
+              legislador.chamber as ChamberType,
+              legislador.chamber_capabilities,
+            );
+            return (
+              <StatBar
+                icon={<FileCheck className="w-3 h-3 md:w-4 md:h-4" />}
+                label={cap.production_label}
+                value={stats.total_bills}
+                maxValue={50}
+                subtitle={
+                  cap.ordinary_bill_initiative
+                    ? `${stats.bills_approved} aprobados`
+                    : "Cámara revisora"
+                }
+                color={color}
+                side={side}
+              />
+            );
+          })()}
 
           <StatBar
             icon={<AlertCircle className="w-3 h-3 md:w-4 md:h-4" />}

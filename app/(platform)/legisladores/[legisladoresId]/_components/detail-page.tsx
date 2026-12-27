@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { LegislatorDetailWithPerson } from "@/interfaces/legislator";
 import { BillBasic } from "@/interfaces/bill";
+import { resolveChamberCapabilities } from "@/lib/chamber-capabilities";
 import {
   BiographyDetail,
   ReinfoStatus,
@@ -51,6 +52,15 @@ export default function DetailLegislador({
   const totalPartyChanges =
     metrics?.total_party_changes ?? Math.max(0, bancadas.length - 1);
 
+  const capabilities = useMemo(
+    () =>
+      resolveChamberCapabilities(
+        legislador.chamber,
+        legislador.legislative_period?.chamber_capabilities,
+      ),
+    [legislador.chamber, legislador.legislative_period?.chamber_capabilities],
+  );
+
   // ScrollSpy con auto-centrado horizontal de chips
   const { activeId, scrollToSection } = useScrollSpy({
     sectionIds: SECTION_IDS,
@@ -62,12 +72,16 @@ export default function DetailLegislador({
         id: "sec-fiscalizacion",
         num: "01",
         label: "Fiscalización",
-        count: metrics?.total_motions ?? motions.length,
+        count:
+          (metrics?.total_motions ?? motions.length) +
+          (metrics?.total_information_requests ?? requests.length),
       },
       {
         id: "sec-proyectos",
         num: "02",
-        label: "Proyectos",
+        label: capabilities.ordinary_bill_initiative
+          ? "Proyectos"
+          : "Resoluciones",
         count: metrics?.total_bills ?? proyectos.length,
       },
       {
@@ -95,9 +109,12 @@ export default function DetailLegislador({
       },
     ],
     [
+      capabilities.ordinary_bill_initiative,
       metrics?.total_motions,
+      metrics?.total_information_requests,
       metrics?.total_bills,
       motions.length,
+      requests.length,
       proyectos.length,
       totalPartyChanges,
       backgrounds.length,
@@ -131,7 +148,11 @@ export default function DetailLegislador({
         />
 
         {/* 02 · Producción Legislativa */}
-        <ProyectosSection proyectos={proyectos} approvedBills={approvedBills} />
+        <ProyectosSection
+          proyectos={proyectos}
+          approvedBills={approvedBills}
+          capabilities={capabilities}
+        />
 
         {/* 03 · Trayectoria de Bancadas y Transfuguismo */}
         <BancadasSection

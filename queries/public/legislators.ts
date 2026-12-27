@@ -216,8 +216,37 @@ export const getLegisladorById = cache(
           include: {
             politicalparty: true,
             electoraldistrict: true,
+            legislativeperiod: true,
             bill: {
               orderBy: { submission_date: "desc" },
+              include: {
+                outgoing_relations: {
+                  include: {
+                    target_bill: {
+                      select: {
+                        id: true,
+                        number: true,
+                        approval_status: true,
+                        approval_date: true,
+                        document_url: true,
+                        outgoing_relations: {
+                          include: {
+                            target_bill: {
+                              select: {
+                                id: true,
+                                number: true,
+                                approval_status: true,
+                                approval_date: true,
+                                document_url: true,
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
             },
             attendance: true,
             parliamentarymembership: {
@@ -239,12 +268,71 @@ export const getLegisladorById = cache(
 
         if (!data) return null;
 
-        // remap to match expected type interface
+        // remap to match expected type interface (con trazabilidad bicameral aplanada hasta 2 saltos)
+        const mappedBills = data.bill.map((b) => {
+          const seenTargets = new Set<string>();
+          const bicameral_links: {
+            relation_type: string;
+            target_bill: {
+              id: string;
+              number: string;
+              approval_status: string;
+              approval_date: string | null;
+              document_url: string | null;
+            };
+          }[] = [];
+
+          for (const rel of b.outgoing_relations ?? []) {
+            const target = rel.target_bill;
+            if (target) {
+              const key = `${rel.relation_type}:${target.id}`;
+              if (!seenTargets.has(key)) {
+                seenTargets.add(key);
+                bicameral_links.push({
+                  relation_type: rel.relation_type,
+                  target_bill: {
+                    id: target.id,
+                    number: target.number,
+                    approval_status: target.approval_status,
+                    approval_date: target.approval_date?.toISOString() ?? null,
+                    document_url: target.document_url,
+                  },
+                });
+              }
+              for (const hop of target.outgoing_relations ?? []) {
+                const hopTarget = hop.target_bill;
+                if (!hopTarget) continue;
+                const hopKey = `${hop.relation_type}:${hopTarget.id}`;
+                if (!seenTargets.has(hopKey)) {
+                  seenTargets.add(hopKey);
+                  bicameral_links.push({
+                    relation_type: hop.relation_type,
+                    target_bill: {
+                      id: hopTarget.id,
+                      number: hopTarget.number,
+                      approval_status: hopTarget.approval_status,
+                      approval_date:
+                        hopTarget.approval_date?.toISOString() ?? null,
+                      document_url: hopTarget.document_url,
+                    },
+                  });
+                }
+              }
+            }
+          }
+
+          return {
+            ...b,
+            bicameral_links,
+          };
+        });
+
         const mappedData = {
           ...data,
           elected_by_party: data.politicalparty,
           electoral_district: data.electoraldistrict,
-          bill_authorships: data.bill,
+          legislative_period: data.legislativeperiod,
+          bill_authorships: mappedBills,
           attendances: data.attendance,
           parliamentary_memberships: data.parliamentarymembership.map((m) => ({
             ...m,
@@ -313,6 +401,9 @@ export const getVersusLegislators = cache(
               },
             },
             legislatormetrics: true,
+            legislativeperiod: {
+              select: { chamber_capabilities: true },
+            },
             parliamentarymembership: {
               where: { end_date: null },
               include: { parliamentarygroup: true },
@@ -354,6 +445,8 @@ export const getVersusLegislators = cache(
             condition: leg.condition as LegislatorCard["condition"],
             start_date: leg.start_date as unknown as string,
             days_in_office: calculateDaysInOffice(leg.start_date),
+            chamber_capabilities:
+              leg.legislativeperiod?.chamber_capabilities ?? null,
             current_parliamentary_group,
             electoral_district: leg.electoraldistrict,
             elected_by_party: {

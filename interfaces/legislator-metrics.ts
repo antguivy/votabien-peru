@@ -18,6 +18,7 @@ export interface LegislatorVersusCard {
   condition: string;
   start_date: string;
   days_in_office: number;
+  chamber_capabilities?: unknown;
 
   // Relaciones
   current_parliamentary_group: ParliamentaryGroupBasic | null;

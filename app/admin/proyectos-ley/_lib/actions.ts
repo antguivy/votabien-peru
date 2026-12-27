@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { serverRequireAdmin, serverRequireEditor } from "@/lib/auth-actions";
 import { revalidatePath } from "next/cache";
 import { BillApprovalStatusType } from "./validation";
+import { computeBillMetricsSummary } from "@/lib/services/bill-metrics-helper";
 
 const PYTHON_SERVICE_URL =
   process.env.API_INTERNAL_URL ||
@@ -19,34 +20,37 @@ async function syncLegislatorBillMetrics(legislatorId: string) {
   try {
     const bills = await prisma.bill.findMany({
       where: { legislator_id: legislatorId },
-      select: { approval_status: true },
+      select: {
+        approval_status: true,
+        outgoing_relations: {
+          select: {
+            relation_type: true,
+            target_bill: {
+              select: {
+                approval_status: true,
+                outgoing_relations: {
+                  select: {
+                    relation_type: true,
+                    target_bill: { select: { approval_status: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     });
 
-    const total_bills = bills.length;
-    const bills_presentado = bills.filter(
-      (b) => b.approval_status === "PRESENTADO",
-    ).length;
-    const bills_en_comision = bills.filter(
-      (b) => b.approval_status === "EN_COMISION",
-    ).length;
-    const bills_aprobado = bills.filter((b) =>
-      [
-        "APROBADO",
-        "PUBLICADO",
-        "AUTOGRAFA",
-        "APROBADO_PRIMERA_VOTACION",
-      ].includes(b.approval_status),
-    ).length;
-    const bills_rechazado = bills.filter((b) =>
-      ["AL_ARCHIVO", "DECRETO_ARCHIVO"].includes(b.approval_status),
-    ).length;
-    const bills_retirado_por_autor = bills.filter(
-      (b) => b.approval_status === "RETIRADO_POR_AUTOR",
-    ).length;
-    const bills_en_proceso = Math.max(
-      0,
-      total_bills - bills_aprobado - bills_rechazado - bills_retirado_por_autor,
-    );
+    const {
+      total_bills,
+      bills_presentado,
+      bills_en_comision,
+      bills_aprobado,
+      bills_rechazado,
+      bills_retirado_por_autor,
+      bills_en_proceso,
+      approval_rate,
+    } = computeBillMetricsSummary(bills);
 
     await prisma.legislatormetrics.upsert({
       where: { legislator_id: legislatorId },
@@ -59,12 +63,13 @@ async function syncLegislatorBillMetrics(legislatorId: string) {
         bills_rechazado,
         bills_retirado_por_autor,
         bills_en_proceso,
+        approval_rate,
         total_sessions: 0,
         sessions_present: 0,
         sessions_absent: 0,
         sessions_justified: 0,
         sessions_license: 0,
-        attendance_rate: 0,
+        attendance_rate: null,
         total_party_changes: 0,
         is_defector: false,
         total_legal_records: 0,
@@ -82,6 +87,7 @@ async function syncLegislatorBillMetrics(legislatorId: string) {
         bills_rechazado,
         bills_retirado_por_autor,
         bills_en_proceso,
+        approval_rate,
         last_updated: new Date(),
       },
     });

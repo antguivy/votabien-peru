@@ -76,15 +76,22 @@ export function getColumns({
         }
         const spleyUrl = `https://wb2server.congreso.gob.pe/spley-portal/${spleyRoute}`;
 
-        const isDiputados =
-          numUpper.endsWith("-CD") ||
+        const chamber =
+          row.original.chamber ||
+          (numUpper.endsWith("-CD") ||
           numUpper.includes("-CD-") ||
-          numUpper.includes("/CD");
-        const isSenado =
-          numUpper.endsWith("-S") ||
-          numUpper.includes("-S-") ||
-          numUpper.includes("-CS") ||
-          numUpper.includes("/CS");
+          numUpper.includes("/CD")
+            ? "DIPUTADOS"
+            : numUpper.endsWith("-S") ||
+                numUpper.includes("-S-") ||
+                numUpper.includes("-CS") ||
+                numUpper.includes("/CS")
+              ? "SENADO"
+              : "CONGRESO");
+        const isDiputados = chamber === "DIPUTADOS";
+        const isSenado = chamber === "SENADO";
+        const isRemittedReview =
+          row.original.proponent_type === "CAMARA_REVISORA";
 
         return (
           <div className="flex flex-col gap-1">
@@ -111,7 +118,7 @@ export function getColumns({
                 </Button>
               )}
             </div>
-            <div>
+            <div className="flex items-center gap-1 flex-wrap">
               {isDiputados && (
                 <span className="inline-block text-[10px] font-medium px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                   Diputados
@@ -120,6 +127,11 @@ export function getColumns({
               {isSenado && (
                 <span className="inline-block text-[10px] font-medium px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                   Senado
+                </span>
+              )}
+              {isRemittedReview && (
+                <span className="inline-block text-[10px] font-medium px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                  En revisión
                 </span>
               )}
             </div>
@@ -212,6 +224,64 @@ export function getColumns({
       enableSorting: true,
     },
     {
+      id: "chamber",
+      accessorFn: (row) => {
+        if (row.chamber) return row.chamber;
+        const numUpper = row.number ? row.number.toUpperCase().trim() : "";
+        if (
+          numUpper.endsWith("-CD") ||
+          numUpper.includes("-CD-") ||
+          numUpper.includes("/CD")
+        ) {
+          return "DIPUTADOS";
+        }
+        if (
+          numUpper.endsWith("-S") ||
+          numUpper.includes("-S-") ||
+          numUpper.includes("-CS") ||
+          numUpper.includes("/CS")
+        ) {
+          return "SENADO";
+        }
+        return "CONGRESO";
+      },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Cámara" />
+      ),
+      cell: ({ row }) => {
+        const chamber = row.getValue("chamber") as string;
+        if (chamber === "DIPUTADOS") {
+          return (
+            <Badge
+              variant="outline"
+              className="text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800 whitespace-nowrap"
+            >
+              Diputados
+            </Badge>
+          );
+        }
+        if (chamber === "SENADO") {
+          return (
+            <Badge
+              variant="outline"
+              className="text-xs font-medium bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200 dark:border-purple-800 whitespace-nowrap"
+            >
+              Senado
+            </Badge>
+          );
+        }
+        return (
+          <Badge
+            variant="outline"
+            className="text-xs font-normal whitespace-nowrap"
+          >
+            Congreso
+          </Badge>
+        );
+      },
+      enableSorting: false,
+    },
+    {
       id: "period",
       accessorKey: "period",
       header: ({ column }) => (
@@ -241,6 +311,16 @@ export function getColumns({
       ),
       cell: ({ row }) => {
         const group = row.original.parliamentarygroup;
+        if (row.original.is_multiparty) {
+          return (
+            <Badge
+              variant="outline"
+              className="text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800 whitespace-nowrap"
+            >
+              Multipartidario
+            </Badge>
+          );
+        }
         if (!group)
           return <span className="text-xs text-muted-foreground">-</span>;
 

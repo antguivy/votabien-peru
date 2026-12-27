@@ -54,6 +54,11 @@ export default async function AdminBillsPage(props: BillsPageProps) {
                     {stats.senado.toLocaleString()} Senado
                   </span>
                 )}
+                {stats.remitidasEnRevision > 0 && (
+                  <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    {stats.remitidasEnRevision.toLocaleString()} En revisión
+                  </span>
+                )}
                 {stats.congreso > 0 && (
                   <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground border">
                     {stats.congreso.toLocaleString()} Legacy

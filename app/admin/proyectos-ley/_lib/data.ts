@@ -1,7 +1,13 @@
 import prisma from "@/lib/prisma";
 import { type GetBillsSchema } from "./validation";
-import { Prisma } from "@/prisma/generated/client";
+import { Prisma, type chambertype } from "@/prisma/generated/client";
 import { unstable_cache } from "next/cache";
+
+const VALID_CHAMBERS = new Set<chambertype>([
+  "DIPUTADOS",
+  "SENADO",
+  "CONGRESO",
+]);
 
 export async function getBills(input: GetBillsSchema) {
   const { page, perPage, sort, search, period, status, parliamentary_group } =
@@ -44,28 +50,11 @@ export async function getBills(input: GetBillsSchema) {
   }
 
   if (input.chamber && input.chamber.length > 0) {
-    const chamberOr: Prisma.billWhereInput[] = [];
-    if (input.chamber.includes("DIPUTADOS")) {
-      chamberOr.push(
-        { number: { endsWith: "-CD", mode: "insensitive" } },
-        { legislator: { chamber: "DIPUTADOS" } },
-      );
-    }
-    if (input.chamber.includes("SENADO")) {
-      chamberOr.push(
-        { number: { endsWith: "-S", mode: "insensitive" } },
-        { legislator: { chamber: "SENADO" } },
-      );
-    }
-    if (input.chamber.includes("CONGRESO")) {
-      chamberOr.push(
-        { number: { endsWith: "-CR", mode: "insensitive" } },
-        { number: { contains: "/202" } },
-        { legislator: { chamber: "CONGRESO" } },
-      );
-    }
-    if (chamberOr.length > 0) {
-      andConditions.push({ OR: chamberOr });
+    const validChambers = input.chamber.filter((c): c is chambertype =>
+      VALID_CHAMBERS.has(c as chambertype),
+    );
+    if (validChambers.length > 0) {
+      where.chamber = { in: validChambers };
     }
   }
 
@@ -177,6 +166,8 @@ export async function getBillStats(period?: string | string[]) {
     diputados,
     senado,
     congreso,
+    remitidasEnRevision,
+    remitidosAlSenado,
   ] = await Promise.all([
     prisma.bill.count({ where }),
     prisma.bill.count({
@@ -213,29 +204,31 @@ export async function getBillStats(period?: string | string[]) {
     prisma.bill.count({
       where: {
         ...where,
-        OR: [
-          { number: { endsWith: "-CD", mode: "insensitive" } },
-          { legislator: { chamber: "DIPUTADOS" } },
-        ],
+        chamber: "DIPUTADOS",
       },
     }),
     prisma.bill.count({
       where: {
         ...where,
-        OR: [
-          { number: { endsWith: "-S", mode: "insensitive" } },
-          { legislator: { chamber: "SENADO" } },
-        ],
+        chamber: "SENADO",
       },
     }),
     prisma.bill.count({
       where: {
         ...where,
-        OR: [
-          { number: { endsWith: "-CR", mode: "insensitive" } },
-          { number: { contains: "/202" } },
-          { legislator: { chamber: "CONGRESO" } },
-        ],
+        chamber: "CONGRESO",
+      },
+    }),
+    prisma.bill.count({
+      where: {
+        ...where,
+        proponent_type: "CAMARA_REVISORA",
+      },
+    }),
+    prisma.bill.count({
+      where: {
+        ...where,
+        approval_status: "REMITIDO_AL_SENADO",
       },
     }),
   ]);
@@ -250,6 +243,8 @@ export async function getBillStats(period?: string | string[]) {
     diputados,
     senado,
     congreso,
+    remitidasEnRevision,
+    remitidosAlSenado,
   };
 }
 

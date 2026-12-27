@@ -25,6 +25,9 @@ export function BillStatusBadge({ status, className }: BillStatusBadgeProps) {
       case "APROBADO_PRIMERA_VOTACION":
         return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-medium";
 
+      case "REMITIDO_AL_SENADO":
+        return "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30 font-medium";
+
       case "DICTAMEN":
       case "EN_AGENDA_PLENO":
       case "ORDEN_DEL_DIA":

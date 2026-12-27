@@ -16,6 +16,7 @@ export const billApprovalStatuses = [
   "EN_CUARTO_INTERMEDIO",
   "APROBADO_PRIMERA_VOTACION",
   "PENDIENTE_SEGUNDA_VOTACION",
+  "REMITIDO_AL_SENADO",
   "APROBADO",
   "AUTOGRAFA",
   "PUBLICADO",
@@ -31,11 +32,32 @@ export type BillApprovalStatusType = (typeof billApprovalStatuses)[number];
 export interface AdminBillRow {
   id: string;
   number: string;
+  chamber?: "CONGRESO" | "SENADO" | "DIPUTADOS" | null;
   title: string | null;
   title_ai: string | null;
   summary: string | null;
   submission_date: Date;
   approval_status: BillApprovalStatusType;
+  proposition_type?:
+    | "LEY"
+    | "RESOLUCION_LEGISLATIVA"
+    | "REFORMA_CONSTITUCIONAL"
+    | "OTRO"
+    | null;
+  proponent_type?:
+    | "PARLAMENTARIO"
+    | "CAMARA_REVISORA"
+    | "PODER_EJECUTIVO"
+    | "PODER_JUDICIAL"
+    | "ORGANISMO_AUTONOMO"
+    | "COLEGIO_PROFESIONAL"
+    | "GOBIERNO_SUBNACIONAL"
+    | "INICIATIVA_CIUDADANA"
+    | "ACTUALIZACION"
+    | "OTRO"
+    | null;
+  proponent_entity?: string | null;
+  is_multiparty?: boolean;
   approval_date: Date | null;
   sponsor: string | null;
   period: string | null;
