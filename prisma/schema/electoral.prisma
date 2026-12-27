@@ -107,7 +107,7 @@ model motion {
 
 model information_request {
   id                  String       @id @default(cuid()) @db.VarChar
-  number              String       @unique @db.VarChar(50)
+  number              String       @db.VarChar(50)
   chamber             chambertype
   period              String?      @db.VarChar(50)
   legislative_year    String?      @db.VarChar(20)
@@ -129,6 +129,7 @@ model information_request {
 
   legislator          legislator?  @relation(fields: [legislator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@unique([number, chamber])
   @@index([legislator_id])
   @@index([chamber])
   @@index([period])
