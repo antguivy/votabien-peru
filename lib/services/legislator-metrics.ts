@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/prisma/generated/client";
+import { computeBillMetricsSummary } from "./bill-metrics-helper";
 
 export interface RecalculateMetricsOptions {
   periodId?: string;
@@ -46,6 +47,26 @@ export async function executeBatchRecalculateLegislatorMetrics(
       bill: {
         select: {
           approval_status: true,
+          outgoing_relations: {
+            select: {
+              relation_type: true,
+              target_bill: {
+                select: {
+                  approval_status: true,
+                  outgoing_relations: {
+                    select: {
+                      relation_type: true,
+                      target_bill: {
+                        select: {
+                          approval_status: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       },
       motions: {
@@ -91,37 +112,17 @@ export async function executeBatchRecalculateLegislatorMetrics(
   const batchUpdates: Prisma.legislatormetricsUpsertArgs[] = [];
 
   for (const leg of legislators) {
-    // 1. Proyectos de ley
-    const bills = leg.bill || [];
-    const total_bills = bills.length;
-    const bills_presentado = bills.filter(
-      (b) => b.approval_status === "PRESENTADO",
-    ).length;
-    const bills_en_comision = bills.filter(
-      (b) => b.approval_status === "EN_COMISION",
-    ).length;
-    const bills_aprobado = bills.filter((b) =>
-      [
-        "APROBADO",
-        "PUBLICADO",
-        "AUTOGRAFA",
-        "APROBADO_PRIMERA_VOTACION",
-      ].includes(b.approval_status),
-    ).length;
-    const bills_rechazado = bills.filter((b) =>
-      ["AL_ARCHIVO", "DECRETO_ARCHIVO"].includes(b.approval_status),
-    ).length;
-    const bills_retirado_por_autor = bills.filter(
-      (b) => b.approval_status === "RETIRADO_POR_AUTOR",
-    ).length;
-    const bills_en_proceso = Math.max(
-      0,
-      total_bills - bills_aprobado - bills_rechazado - bills_retirado_por_autor,
-    );
-    const approval_rate =
-      total_bills > 0
-        ? Number(((bills_aprobado / total_bills) * 100).toFixed(2))
-        : null;
+    // 1. Proyectos de ley (con propagación bicameral vía bill_relation)
+    const {
+      total_bills,
+      bills_presentado,
+      bills_en_comision,
+      bills_aprobado,
+      bills_rechazado,
+      bills_retirado_por_autor,
+      bills_en_proceso,
+      approval_rate,
+    } = computeBillMetricsSummary(leg.bill || []);
 
     // 2. Mociones
     const motions = leg.motions || [];

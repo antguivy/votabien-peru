@@ -10,6 +10,7 @@ export enum BillApprovalStatus {
   EN_CUARTO_INTERMEDIO = "EN_CUARTO_INTERMEDIO",
   APROBADO_PRIMERA_VOTACION = "APROBADO_PRIMERA_VOTACION",
   PENDIENTE_SEGUNDA_VOTACION = "PENDIENTE_SEGUNDA_VOTACION",
+  REMITIDO_AL_SENADO = "REMITIDO_AL_SENADO",
   EN_RECONSIDERACION = "EN_RECONSIDERACION",
   RETORNA_A_COMISION = "RETORNA_A_COMISION",
 
@@ -50,8 +51,48 @@ export interface BillBasic {
   document_url: string | null;
 }
 
+export type BillPropositionType =
+  | "LEY"
+  | "RESOLUCION_LEGISLATIVA"
+  | "REFORMA_CONSTITUCIONAL"
+  | "OTRO";
+
+export type BillProponentType =
+  | "PARLAMENTARIO"
+  | "CAMARA_REVISORA"
+  | "PODER_EJECUTIVO"
+  | "PODER_JUDICIAL"
+  | "ORGANISMO_AUTONOMO"
+  | "COLEGIO_PROFESIONAL"
+  | "GOBIERNO_SUBNACIONAL"
+  | "INICIATIVA_CIUDADANA"
+  | "ACTUALIZACION"
+  | "OTRO";
+
+export type BillRelationType =
+  | "REMITIDO_A_SENADO"
+  | "ACUMULADO_EN"
+  | "ACTUALIZACION_DE";
+
+export interface BicameralBillLink {
+  relation_type: BillRelationType;
+  target_bill: {
+    id: string;
+    number: string;
+    approval_status: BillApprovalStatus;
+    approval_date: string | null;
+    document_url: string | null;
+  };
+}
+
 export interface BillBasic extends BillBase {
   id: string;
+  chamber?: "CONGRESO" | "SENADO" | "DIPUTADOS" | null;
+  proposition_type?: BillPropositionType | null;
+  proponent_type?: BillProponentType | null;
+  proponent_entity?: string | null;
+  is_multiparty?: boolean;
+  bicameral_links?: BicameralBillLink[];
   status_group: string;
   summary: string | null;
   legislative_session: string | null;

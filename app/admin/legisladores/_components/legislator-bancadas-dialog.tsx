@@ -288,6 +288,15 @@ export function ParliamentaryMembershipDialog({
       new Date(b.start_date).getTime() - new Date(a.start_date).getTime(),
   );
 
+  // Garantiza que la bancada de una afiliación histórica (aunque inactiva) siga visible en el selector
+  const availableGroups =
+    editingMembership?.parliamentary_group &&
+    !parliamentaryGroups.some(
+      (g) => g.id === editingMembership.parliamentary_group?.id,
+    )
+      ? [editingMembership.parliamentary_group, ...parliamentaryGroups]
+      : parliamentaryGroups;
+
   return (
     <Credenza open={open} onOpenChange={onOpenChange}>
       <CredenzaContent className="p-4 sm:max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -479,7 +488,7 @@ export function ParliamentaryMembershipDialog({
                       <FormLabel>Grupo Parlamentario</FormLabel>
                       <Select
                         onValueChange={field.onChange}
-                        defaultValue={field.value}
+                        value={field.value}
                         disabled={isSubmitting}
                       >
                         <FormControl>
@@ -488,7 +497,7 @@ export function ParliamentaryMembershipDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent className="max-h-[300px]">
-                          {parliamentaryGroups.map((group) => (
+                          {availableGroups.map((group) => (
                             <SelectItem key={group.id} value={group.id}>
                               {group.name}
                             </SelectItem>
@@ -588,7 +597,7 @@ export function ParliamentaryMembershipDialog({
                         <FormLabel>Motivo del cambio</FormLabel>
                         <Select
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
+                          value={field.value}
                           disabled={isSubmitting}
                         >
                           <FormControl>

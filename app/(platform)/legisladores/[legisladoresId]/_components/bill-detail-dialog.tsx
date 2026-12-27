@@ -17,6 +17,7 @@ import {
   FileText,
   ExternalLink,
   BookOpen,
+  GitBranch,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -117,6 +118,65 @@ export default function BillDetailCredenza({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Trazabilidad bicameral */}
+          {bill.bicameral_links && bill.bicameral_links.length > 0 && (
+            <div className="flex gap-2 items-start">
+              <GitBranch className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div className="space-y-1.5 flex-1">
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  Trazabilidad bicameral
+                </p>
+                <div className="space-y-1.5">
+                  {bill.bicameral_links.map((link) => {
+                    const targetStatusConfig = getBillStatusConfig(
+                      link.target_bill.approval_status,
+                    );
+                    const relLabel =
+                      link.relation_type === "REMITIDO_A_SENADO"
+                        ? "Remitido al Senado"
+                        : link.relation_type === "ACUMULADO_EN"
+                          ? "Acumulado en"
+                          : "Actualización de";
+                    return (
+                      <div
+                        key={`${link.relation_type}-${link.target_bill.id}`}
+                        className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-muted-foreground">
+                            {relLabel}:
+                          </span>
+                          <span className="font-mono font-bold text-foreground">
+                            {link.target_bill.number}
+                          </span>
+                          <Badge
+                            variant={targetStatusConfig.variant}
+                            className="text-[10px]"
+                          >
+                            {formatStatusLabel(
+                              link.target_bill.approval_status,
+                            )}
+                          </Badge>
+                        </div>
+                        {link.target_bill.document_url && (
+                          <Link
+                            href={link.target_bill.document_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            <span>PDF</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

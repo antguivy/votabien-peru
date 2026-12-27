@@ -32,9 +32,18 @@ export interface LegislatorBase {
   institutional_email: string | null;
 }
 
+export interface LegislativePeriodBasic {
+  id: string;
+  name: string;
+  start_date?: string | Date;
+  end_date?: string | Date;
+  chamber_capabilities?: unknown;
+}
+
 export interface LegislatorDetail extends LegislatorBase {
   elected_by_party: PoliticalPartyBase;
   electoral_district: ElectoralDistrictBase;
+  legislative_period?: LegislativePeriodBasic | null;
   bill_authorships: BillBasic[];
   attendances: Attendance[];
   parliamentary_memberships: ParliamentaryMembershipWithGroup[];

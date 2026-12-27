@@ -28,12 +28,14 @@ interface BillsDialogProps {
   proyectos: BillBasic[];
   isOpen: boolean;
   onClose: () => void;
+  title?: string;
 }
 
 export default function BillsDialog({
   proyectos,
   isOpen,
   onClose,
+  title = "Explorador de Proyectos",
 }: BillsDialogProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [groupFilter, setGroupFilter] = useState<BillGroup | "todos">("todos");
@@ -83,7 +85,7 @@ export default function BillsDialog({
         <CredenzaHeader className="bg-background p-4 border-b space-y-4">
           <CredenzaTitle className="flex items-center gap-2 text-primary">
             <FileText className="w-5 h-5" />
-            Explorador de Proyectos ({proyectos.length})
+            {title} ({proyectos.length})
           </CredenzaTitle>
 
           <div className="relative">

@@ -93,6 +93,7 @@ export function BillsTable({ promises }: BillsTableProps) {
     initialState: {
       sorting: [{ id: "submission_date", desc: true }],
       columnPinning: { right: ["actions"] },
+      columnVisibility: { chamber: false },
     },
     getRowId: (originalRow, index) => `${originalRow.id}-${index}`,
     shallow: false,

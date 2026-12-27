@@ -17,34 +17,60 @@ model attendance {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model bill {
-  id                     String              @id @db.VarChar
-  number                 String              @unique @db.VarChar(50)
+  id                     String               @id @db.VarChar
+  number                 String               @unique @db.VarChar(50)
+  chamber                chambertype?
   title                  String?
   summary                String?
-  submission_date        DateTime            @db.Timestamptz(6)
-  created_at             DateTime            @default(dbgenerated("(now() AT TIME ZONE 'utc'::text)")) @db.Timestamptz(6)
-  updated_at             DateTime            @default(dbgenerated("(now() AT TIME ZONE 'utc'::text)")) @db.Timestamptz(6)
-  parliamentary_group_id String?             @db.VarChar
-  approval_date          DateTime?           @db.Timestamptz(6)
-  approval_status        billapprovalstatus  @default(PRESENTADO)
-  sponsor                String?             @db.VarChar(150)
-  period                 String?             @db.VarChar(50)
-  legislative_session    String?             @db.VarChar(100)
+  submission_date        DateTime             @db.Timestamptz(6)
+  created_at             DateTime             @default(dbgenerated("(now() AT TIME ZONE 'utc'::text)")) @db.Timestamptz(6)
+  updated_at             DateTime             @default(dbgenerated("(now() AT TIME ZONE 'utc'::text)")) @db.Timestamptz(6)
+  parliamentary_group_id String?              @db.VarChar
+  approval_date          DateTime?            @db.Timestamptz(6)
+  approval_status        billapprovalstatus   @default(PRESENTADO)
+  proposition_type       billpropositiontype?
+  proponent_type         billproponenttype?
+  proponent_entity       String?              @db.VarChar(200)
+  is_multiparty          Boolean              @default(false)
+  sponsor                String?              @db.VarChar(150)
+  period                 String?              @db.VarChar(50)
+  legislative_session    String?              @db.VarChar(100)
   committees             String?
-  document_url           String?             @db.VarChar
+  document_url           String?              @db.VarChar
   title_ai               String?
-  legislator_id          String?             @db.VarChar
+  legislator_id          String?              @db.VarChar
   coauthors              String?
   cosponsors             String?
-  legislator             legislator?         @relation(fields: [legislator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  parliamentarygroup     parliamentarygroup? @relation(fields: [parliamentary_group_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  legislator             legislator?          @relation(fields: [legislator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parliamentarygroup     parliamentarygroup?  @relation(fields: [parliamentary_group_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  outgoing_relations     bill_relation[]      @relation("BillRelationSource")
+  incoming_relations     bill_relation[]      @relation("BillRelationTarget")
 
   @@index([approval_date], map: "ix_bill_approval_date")
   @@index([approval_status], map: "ix_bill_approval_status")
+  @@index([chamber], map: "ix_bill_chamber")
+  @@index([proponent_type], map: "ix_bill_proponent_type")
   @@index([legislator_id], map: "ix_bill_legislator_id")
   @@index([parliamentary_group_id], map: "ix_bill_parliamentary_group_id")
   @@index([submission_date], map: "ix_bill_submission_date")
   @@index([period], map: "ix_bill_period")
+}
+
+model bill_relation {
+  id             String           @id @default(cuid()) @db.VarChar
+  source_bill_id String           @db.VarChar
+  target_bill_id String           @db.VarChar
+  relation_type  billrelationtype
+  notes          String?          @db.VarChar(500)
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+
+  source_bill    bill             @relation("BillRelationSource", fields: [source_bill_id], references: [id], onDelete: Cascade)
+  target_bill    bill             @relation("BillRelationTarget", fields: [target_bill_id], references: [id], onDelete: Cascade)
+
+  @@unique([source_bill_id, target_bill_id, relation_type])
+  @@index([source_bill_id])
+  @@index([target_bill_id])
+  @@index([relation_type])
 }
 
 model motion {
@@ -147,16 +173,17 @@ model executive {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model legislativeperiod {
-  id                String              @id @db.VarChar
-  name              String              @db.VarChar(200)
-  start_date        DateTime            @db.Date
-  end_date          DateTime            @db.Date
-  active            Boolean             @default(false)
-  created_at        DateTime            @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
-  seatparliamentary seatparliamentary[]
-  legislator        legislator[]
-  executive         executive[]
+  id                   String              @id @db.VarChar
+  name                 String              @db.VarChar(200)
+  start_date           DateTime            @db.Date
+  end_date             DateTime            @db.Date
+  active               Boolean             @default(false)
+  chamber_capabilities Json?
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime            @default(now()) @db.Timestamptz(6)
+  seatparliamentary    seatparliamentary[]
+  legislator           legislator[]
+  executive            executive[]
 
   @@index([active])
 }
@@ -198,6 +225,7 @@ enum billapprovalstatus {
   EN_CUARTO_INTERMEDIO
   APROBADO_PRIMERA_VOTACION
   PENDIENTE_SEGUNDA_VOTACION
+  REMITIDO_AL_SENADO
   APROBADO
   AUTOGRAFA
   PUBLICADO
@@ -206,6 +234,32 @@ enum billapprovalstatus {
   AL_ARCHIVO
   DECRETO_ARCHIVO
   RETIRADO_POR_AUTOR
+}
+
+enum billpropositiontype {
+  LEY
+  RESOLUCION_LEGISLATIVA
+  REFORMA_CONSTITUCIONAL
+  OTRO
+}
+
+enum billproponenttype {
+  PARLAMENTARIO
+  CAMARA_REVISORA
+  PODER_EJECUTIVO
+  PODER_JUDICIAL
+  ORGANISMO_AUTONOMO
+  COLEGIO_PROFESIONAL
+  GOBIERNO_SUBNACIONAL
+  INICIATIVA_CIUDADANA
+  ACTUALIZACION
+  OTRO
+}
+
+enum billrelationtype {
+  REMITIDO_A_SENADO
+  ACUMULADO_EN
+  ACTUALIZACION_DE
 }
 
 enum chambertype {

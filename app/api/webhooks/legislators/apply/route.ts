@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createId } from "@paralleldrive/cuid2";
 import prisma from "@/lib/prisma";
 import { TAGS } from "@/lib/cache-tags";
@@ -45,25 +45,30 @@ export async function POST(request: Request) {
       const groupNameToIdMap = new Map<string, string>();
 
       for (const grp of new_parliamentary_groups) {
-        if (!grp.name) continue;
+        const rawName = typeof grp.name === "string" ? grp.name.trim() : "";
+        if (!rawName) continue;
+        const normalizedName = rawName.toUpperCase();
+
         const existing = await tx.parliamentarygroup.findFirst({
-          where: { name: grp.name },
+          where: { name: { equals: normalizedName, mode: "insensitive" } },
           select: { id: true },
         });
 
         if (existing) {
-          groupNameToIdMap.set(grp.name, existing.id);
+          groupNameToIdMap.set(rawName, existing.id);
+          groupNameToIdMap.set(normalizedName, existing.id);
         } else {
           const newGroupId = createId();
           await tx.parliamentarygroup.create({
             data: {
               id: newGroupId,
-              name: grp.name,
+              name: normalizedName,
               color_hex: grp.color_hex || "#264460",
               active: true,
             },
           });
-          groupNameToIdMap.set(grp.name, newGroupId);
+          groupNameToIdMap.set(rawName, newGroupId);
+          groupNameToIdMap.set(normalizedName, newGroupId);
           results.created_groups++;
         }
       }
@@ -74,8 +79,19 @@ export async function POST(request: Request) {
         if (!legislator_id) continue;
 
         let targetGroupId = new_group_id;
-        if (!targetGroupId && new_group_name) {
-          targetGroupId = groupNameToIdMap.get(new_group_name);
+        if (!targetGroupId && typeof new_group_name === "string") {
+          const trimmedName = new_group_name.trim();
+          targetGroupId =
+            groupNameToIdMap.get(trimmedName) ??
+            groupNameToIdMap.get(trimmedName.toUpperCase());
+
+          if (!targetGroupId && trimmedName) {
+            const matchedGroup = await tx.parliamentarygroup.findFirst({
+              where: { name: { equals: trimmedName, mode: "insensitive" } },
+              select: { id: true },
+            });
+            targetGroupId = matchedGroup?.id;
+          }
         }
 
         if (!targetGroupId) continue;
@@ -181,9 +197,14 @@ export async function POST(request: Request) {
       }
     }
 
-    // Invalida cache público
+    // Invalida cachés públicos y administrativos de forma inmediata
     try {
-      revalidateTag(TAGS.legislators, "max");
+      revalidateTag(TAGS.legislators, { expire: 0 });
+      revalidateTag(TAGS.parliamentary_groups, { expire: 0 });
+      revalidateTag(TAGS.seats, { expire: 0 });
+      revalidatePath("/admin/legisladores");
+      revalidatePath("/admin/bancadas");
+      revalidatePath("/", "layout");
     } catch {
       // ignore outside request context
     }
