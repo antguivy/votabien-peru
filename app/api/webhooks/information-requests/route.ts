@@ -123,7 +123,12 @@ export async function POST(request: Request) {
         const chamberVal = data.chamber || "DIPUTADOS";
 
         const existing = await prisma.information_request.findUnique({
-          where: { number: data.number },
+          where: {
+            number_chamber: {
+              number: data.number,
+              chamber: chamberVal,
+            },
+          },
         });
 
         if (existing) {
@@ -142,7 +147,12 @@ export async function POST(request: Request) {
           }
 
           await prisma.information_request.update({
-            where: { number: data.number },
+            where: {
+              number_chamber: {
+                number: data.number,
+                chamber: chamberVal,
+              },
+            },
             data: {
               chamber: chamberVal,
               period: data.period || existing.period,
